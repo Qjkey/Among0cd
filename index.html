@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Заявка</title>
-    <style>
+<style>
 :root {
     --btn: var(--tg-theme-button-color, #2481cc);
     --text: var(--tg-theme-text-color, #fff);
@@ -70,11 +70,19 @@ p {
     line-height: 1.35;
 }
 
-input {
-    width: 85%;
-    max-width: 400px;
-    padding: 14px 18px;
-    margin: 20px 0;
+.field-row {
+    position: relative;
+    width: 90%;
+    max-width: 440px;
+    margin: 20px auto;
+    box-sizing: border-box;
+}
+
+.field-row input {
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 14px 44px 14px 18px;
     font-size: 13px;
     border-radius: 6px;
     background: #000;
@@ -87,18 +95,36 @@ input {
     transition: all 0.25s ease-in-out;
 }
 
-input:focus {
+.field-row input:focus {
     border-color: #fff;
 }
 
-input::placeholder {
+.field-row input::placeholder {
     color: #fff;
     transition: opacity 0.2s, color 0.2s;
 }
 
-input:focus::placeholder {
+.field-row input:focus::placeholder {
     color: #9a9a9a;
     opacity: 1;
+}
+
+.field-count {
+    position: absolute;
+    top: 50%;
+    right: 14px;
+    transform: translateY(-50%);
+    width: 28px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: #fff;
+    font-size: 13px;
+    line-height: 1;
+    text-align: center;
+    pointer-events: none;
+    font-variant-numeric: tabular-nums;
 }
     </style>
 </head>
@@ -107,7 +133,10 @@ input:focus::placeholder {
 <div class="wrap">
     <img src="logo.png" class="logo" alt="" draggable="false">
     <p>Чтобы войти в группу, введите ниже свой ник из among us</p>
-    <input type="text" id="guardInput" placeholder="Нажмите" autocomplete="off" maxlength="16" inputmode="text" spellcheck="false">
+    <div class="field-row">
+        <input type="text" id="guardInput" placeholder="Нажмите" autocomplete="off" maxlength="16" inputmode="text" spellcheck="false">
+        <span class="field-count" id="countBtn" aria-hidden="true">16</span>
+    </div>
 </div>
 <script src="tg-js.js"></script>
 <script>
@@ -141,9 +170,9 @@ input:focus::placeholder {
     }
 
     function makeStar(mode) {
-        // 1..3 px; крупнее — чуть быстрее
-        var size = 1 + Math.random() * 2;
-        var speed = 16 + size * 10 + Math.random() * 6;
+        // радиус ~0.7..1.6; крупнее — чуть быстрее
+        var size = 0.7 + Math.random() * 0.9;
+        var speed = 16 + size * 18 + Math.random() * 6;
         var x;
         if (mode === "recycle") {
             // ушла за правый край → снова слева
@@ -183,8 +212,9 @@ input:focus::placeholder {
                 stars[i] = makeStar("recycle");
                 s = stars[i];
             }
-            var d = s.r;
-            ctx.fillRect(s.x, s.y, d, d);
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+            ctx.fill();
         }
         raf = requestAnimationFrame(draw);
     }
@@ -230,6 +260,8 @@ input:focus::placeholder {
     }
 
     var inputField = document.getElementById("guardInput");
+    var countBtn = document.getElementById("countBtn");
+    var MAX_NICK = 16;
 
     function normalizeTagNick(raw) {
         var s = String(raw || "");
@@ -237,23 +269,34 @@ input:focus::placeholder {
         s = s.replace(/[\uFE0E\uFE0F\u200B-\u200D\u2060\uFEFF]/g, "");
         s = s.replace(/[^a-zA-Zа-яА-ЯёЁ0-9]/g, "");
         if (!s) return "";
-        var chars = Array.from(s).slice(0, 16);
+        var chars = Array.from(s).slice(0, MAX_NICK);
         return chars.map(function (ch, i) {
             return i === 0 ? ch.toLocaleUpperCase("ru-RU") : ch.toLocaleLowerCase("ru-RU");
         }).join("");
     }
 
+    function updateCount() {
+        var left = MAX_NICK - Array.from(inputField.value || "").length;
+        if (left < 0) left = 0;
+        countBtn.textContent = String(left);
+        countBtn.style.color = left === 0 ? "rgb(255, 0, 0)" : "#fff";
+    }
+
     function applyNickFormat() {
         var before = inputField.value;
         var next = normalizeTagNick(before);
-        if (next === before) return;
-        inputField.value = next;
-        try { inputField.setSelectionRange(next.length, next.length); } catch (e) {}
+        if (next !== before) {
+            inputField.value = next;
+            try { inputField.setSelectionRange(next.length, next.length); } catch (e) {}
+        }
+        updateCount();
     }
 
     inputField.addEventListener("input", applyNickFormat);
     inputField.addEventListener("paste", function () { setTimeout(applyNickFormat, 0); });
     inputField.addEventListener("blur", applyNickFormat);
+
+    updateCount();
 
     document.addEventListener("contextmenu", function (e) {
         if (e.target !== inputField) e.preventDefault();
